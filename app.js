@@ -198,7 +198,7 @@
       ["登録日", item.created_at ? dateText(item.created_at) : ""]].filter(([, value]) => value)
       .map(([label, value]) => esc(label + " " + value)).join(" · ");
     const images = imageRows(item.images);
-    const more = [["分析メモ", paragraph(item.analysis)], ["自分の見解", structured(item.memo || item.opinion || item.personal_view)],
+    const more = [["元の要点", view.facts !== M.str(item.main_point) ? paragraph(item.main_point) : ""], ["分析メモ", paragraph(item.analysis)], ["自分の見解", structured(item.memo || item.opinion || item.personal_view)],
       ["背景", view.significance !== M.str(item.background) ? paragraph(item.background) : ""],
       ["関連ニュース", structured(item.related_news || item.related)],
       ["時系列", structured(item.timeline)], ["出典", sourceRows(view.refs)],
@@ -296,7 +296,7 @@
     const url = URL.createObjectURL(new Blob([data], { type: "application/json;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = "news-box-" + new Date().toISOString().slice(0, 10) + ".json";
+    link.download = "news-box-" + dateText(new Date().toISOString()).replaceAll("/", "-") + ".json";
     document.body.append(link);
     link.click();
     link.remove();
@@ -576,9 +576,11 @@
   for (const field of ["status", "importance", "confidence"]) filters[field].innerHTML = optionRows(M.choices[field], "すべて");
   $("filterForm").addEventListener("input", renderCollection);
   $("filterForm").addEventListener("submit", (event) => event.preventDefault());
-  $("filterForm").addEventListener("reset", () => queueMicrotask(() => {
+  $("filterForm").addEventListener("reset", (event) => {
+    event.preventDefault();
+    for (const field of ["keyword", "category", "status", "importance", "confidence"]) filters[field].value = "";
     if (state.page === "list" || state.page === "favorites") renderCollection();
-  }));
+  });
   $("pasteInput").addEventListener("input", () => textMessage($("importMessage")));
   addEventListener("hashchange", () => renderPage(true));
   addEventListener("storage", (event) => {

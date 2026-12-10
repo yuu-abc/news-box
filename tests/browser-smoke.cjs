@@ -165,6 +165,9 @@ async function run() {
     await js("document.querySelector('input[name=keyword]').dispatchEvent(new Event('input', {bubbles:true}))");
     assert.equal(await js("document.querySelectorAll('#collectionItems .card').length"), 1);
     assert.equal(await js("document.querySelector('.filter-form').getBoundingClientRect().width"), await js("document.querySelector('.collection-tools').getBoundingClientRect().width"));
+    await click('#filterForm button[type="reset"]');
+    assert.equal(await js("document.querySelector('input[name=keyword]').value"), "");
+    assert.equal(await js("document.querySelectorAll('#collectionItems .card').length"), 2);
 
     await viewport(390, 844, true);
     await go("home");
