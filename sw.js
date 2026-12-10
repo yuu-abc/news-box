@@ -1,57 +1,37 @@
-const CACHE_NAME = "news-box-v4";
-const APP_SHELL = [
-  "./",
-  "./index.html",
-  "./manifest.webmanifest",
-  "./news-box-icon.png"
-];
+const CACHE_NAME = "news-box-v5";
+const ROOT = new URL(self.registration.scope);
+const SHELL = ["./", "./index.html", "./styles.css", "./model.js", "./app.js", "./manifest.webmanifest", "./news-box-icon.png"]
+  .map((path) => new URL(path, ROOT).href);
+const shellPaths = new Set(SHELL);
+const indexUrl = new URL("./index.html", ROOT).href;
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
-      .then(() => self.skipWaiting())
-  );
+  event.waitUntil(caches.open(CACHE_NAME)
+    .then((cache) => cache.addAll(SHELL.map((url) => new Request(url, { cache: "reload" }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(
-        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
-      ))
-      .then(() => self.clients.claim())
-  );
+  event.waitUntil(caches.keys()
+    .then((keys) => Promise.all(keys.filter((key) => key.startsWith("news-box-") && key !== CACHE_NAME).map((key) => caches.delete(key))))
+    .then(() => self.clients.claim()));
 });
-
-function fetchAndCache(request) {
-  return fetch(request).then((response) => {
-    const responseClone = response.clone();
-    caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
-    return response;
-  });
-}
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.origin !== ROOT.origin) return;
+  url.search = "";
+  url.hash = "";
+  if (!shellPaths.has(url.href)) return;
 
-  if (event.request.mode === "navigate") {
-    event.respondWith(
-      fetchAndCache(event.request)
-        .catch(() => caches.match(event.request).then((cached) => cached || caches.match("./index.html")))
-    );
+  if (request.mode === "navigate") {
+    event.respondWith(fetch(request).catch(async () => (await caches.open(CACHE_NAME)).match(indexUrl)));
     return;
   }
-
-  event.respondWith(
-    caches.match(event.request)
-      .then((cached) => cached || fetchAndCache(event.request))
-      .catch(() => caches.match("./index.html"))
-  );
-});
-
-self.addEventListener("message", (event) => {
-  if (event.data && event.data.type === "SKIP_WAITING") {
-    self.skipWaiting();
-  }
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    return await cache.match(url.href) || fetch(request);
+  })());
 });
