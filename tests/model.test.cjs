@@ -86,6 +86,52 @@ test("本文だけの入力を保存し、原文の抜粋と要約を区別す�
   assert.ok(Array.from(view.excerpt).length <= 116);
 });
 
+test("通常の回答の表記揺れを受け付け、補足は原文に残す", () => {
+  const input = [
+    "もちろんです。記事を整理すると次のとおりです。",
+    "# 市役所の利用時間を変更",
+    "【ジャンル】行政",
+    "### １） 📌 **ざっくり言うと**",
+    "受付時間が変わります。",
+    "---",
+    "② **要するに**：仕事帰りに立ち寄りやすくなります。",
+    "### なぜ注目されているのか？",
+    "これまでは夕方に利用できませんでした。",
+    "**今後どうなる？** 試行後に見直す予定です。",
+    "【あなたへの影響】夕方にも窓口に行けます。",
+    "### 補足",
+    "予約に関する問い合わせは窓口へ。"
+  ].join("\r\n");
+  const [item] = M.parseInput(input);
+  assert.equal(item.title, "市役所の利用時間を変更");
+  assert.equal(item.category, "行政");
+  assert.equal(item.summary, "受付時間が変わります。");
+  assert.equal(item.plain_language, "仕事帰りに立ち寄りやすくなります。");
+  assert.equal(item.significance, "これまでは夕方に利用できませんでした。");
+  assert.equal(item.outlook, "試行後に見直す予定です。");
+  assert.equal(item.impact, "夕方にも窓口に行けます。");
+  assert.equal(item.raw_text, input);
+});
+
+test("見出しのない回答を分析済みとみなさない", () => {
+  const input = "以下、記事についての回答です。\n\n電車の運行本数が変更されるそうです。\n詳細は来月発表されます。";
+  const [item] = M.parseInput(input);
+  assert.equal(item.title, "電車の運行本数が変更されるそうです。");
+  assert.equal(item.raw_text, input);
+  assert.equal(M.display(item).facts, "");
+  assert.equal(item.category, undefined);
+  assert.equal(item.outlook, undefined);
+});
+
+test("回答に埋め込まれたコード例をニュースのJSONと混同しない", () => {
+  const input = "# 会員記録の公開\n## 要約\n仕様が公開されました。\n## 補足\n"
+    + "```json\n{\"title\":\"データ例\"}\n```";
+  const [item] = M.parseInput(input);
+  assert.equal(item.title, "会員記録の公開");
+  assert.equal(item.summary, "仕様が公開されました。");
+  assert.equal(item.raw_text, input);
+});
+
 test("既存も同じファイル内の重複も上書きしない", () => {
   const input = [{ id: legacy.id, title: "上書きしない" }, { id: 101, title: "新規1", created_at: "旧日時" },
     { id: "101", title: "重複" }, { title: "新規2" }];

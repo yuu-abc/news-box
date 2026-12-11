@@ -115,9 +115,9 @@ async function run() {
       await writeFile(path.join(process.env.NEWS_BOX_SCREENSHOTS, name + ".png"), Buffer.from(shot.data, "base64"));
     };
     const noOverflow = async (width) => {
-      const metrics = await js("({ view: innerWidth, document: document.documentElement.scrollWidth })");
+      const metrics = await js("({ view: innerWidth, client: document.documentElement.clientWidth, document: document.documentElement.scrollWidth })");
       assert.equal(metrics.view, width);
-      assert.equal(metrics.document, width);
+      assert.equal(metrics.document, metrics.client, "the page should not scroll horizontally");
     };
 
     await cdp("Page.enable");
@@ -174,20 +174,34 @@ async function run() {
     await noOverflow(390);
     assert.equal(await js("getComputedStyle(document.querySelector('nav')).position"), "fixed");
     await capture("news-box-mobile");
-    await setValue("#pasteInput", "タイトル：市役所の利用時間\nカテゴリー：行政\n何が起きたの？：受付時間が変わります。\nこれからどうなるの？：試行後に見直す予定です。");
+    assert.equal(await js("document.querySelector('label[for=pasteInput]').textContent"), "ChatGPTの回答");
+    await click(".paste-help summary");
+    await click("#sampleButton");
+    assert.ok((await js("document.querySelector('#pasteInput').value")).includes("入力例"));
+    const chatAnswer = "もちろんです。\n# 市役所の利用時間\n【分類】行政\n### 📌 要約\n受付時間が変わります。\n### 今後どうなる？\n試行後に見直す予定です。\n### 補足\n原文で残す注記。";
+    await setValue("#pasteInput", chatAnswer);
     await click("#importButton");
     await until(() => js("document.querySelector('#detailTitle')?.textContent === '市役所の利用時間'"), "ChatGPT text import");
     assert.equal((await saved()).length, 3);
     assert.ok((await js("document.querySelector('.article-sections').textContent")).includes("見通し・予測"));
+    await click(".raw-fold summary");
+    assert.equal(await js("document.querySelector('.raw-fold .prose').textContent"), chatAnswer);
+    assert.equal((await saved())[0].outlook, "試行後に見直す予定です。");
+    assert.equal((await saved())[0].category, "行政");
     await noOverflow(390);
     await capture("news-box-mobile-detail");
+    await js("window.confirm = () => true");
+    await click("#detailPage [data-action=delete]");
+    await until(async () => (await saved()).length === 2, "delete imported news");
+    await until(() => js("location.hash === '#home'"), "return home after delete");
+    await click("#main > .message.actions button");
+    assert.equal((await saved())[0].raw_text, chatAnswer);
 
-    await go("home");
     const rawText = "本文だけのニュース\n\n" + "記事本文をそのまま残します。".repeat(30) + "\n\n記事の末尾です。";
     await setValue("#pasteInput", rawText);
     await click("#importButton");
     await until(() => js("document.querySelector('#detailTitle')?.textContent === '本文だけのニュース'"), "plain input");
-    assert.deepEqual(await js("[...document.querySelectorAll('.article-sections h2')].map(el => el.textContent)"), ["記事本文"]);
+    assert.deepEqual(await js("[...document.querySelectorAll('.article-sections h2')].map(el => el.textContent)"), ["貼り付けた内容"]);
     assert.equal(await js("document.querySelector('.article-sections .prose').textContent"), rawText);
     const rawSaved = (await saved())[0];
     await noOverflow(390);
@@ -208,6 +222,7 @@ async function run() {
     assert.equal(withAnalysis[0].title, rawSaved.title);
     assert.equal(withAnalysis[0].raw_text, rawSaved.raw_text);
     assert.equal(withAnalysis[0].significance, "利用できる時間が変わるためです。");
+    assert.ok(withAnalysis[0].response_text.startsWith("何が起きたの？"));
 
     await go("home");
     await setValue("#pasteInput", '{"title":');

@@ -109,14 +109,14 @@
     undoBar.append(button);
   }
   function deleteButton(item) {
-    return '<button type="button" class="button quiet danger" data-action="delete" data-key="' + esc(keyFor(item)) + '" aria-label="削除：' + esc(M.display(item).title) + '">削除</button>';
+    return '<button type="button" class="button quiet danger" data-action="delete" data-key="' + esc(keyFor(item)) + '" aria-label="削除：' + esc(M.display(item).title) + '">' + icon("trash") + '削除</button>';
   }
 
   function card(item) {
     const view = M.display(item);
     return '<article class="card"><a class="card-link" href="' + esc(detailHref(item)) + '">' + meta(view)
       + '<h3>' + esc(view.title) + '</h3><p class="excerpt">' + (view.rawExcerpt ? "原文の抜粋 · " : "")
-      + esc(view.excerpt || "本文・要約なし") + '</p></a>' + favoriteButton(item) + '<div style="padding:8px 12px;align-self:flex-end;flex-shrink:0">' + deleteButton(item) + '</div></article>';
+      + esc(view.excerpt || "本文・要約なし") + '</p></a>' + favoriteButton(item) + '<div class="card-actions">' + deleteButton(item) + '</div></article>';
   }
 
   function renderHome() {
@@ -140,7 +140,7 @@
     const rows = state.items.filter((item) => {
       const view = M.display(item);
       const search = [view.title, item.category, item.main_point, item.summary, item.one_line_summary, view.explanation,
-        item.analysis, item.background, item.memo, item.raw_text].map(M.str).join(" ").normalize("NFKC").toLowerCase();
+        item.analysis, item.background, item.memo, item.raw_text, item.response_text].map(M.str).join(" ").normalize("NFKC").toLowerCase();
       return (!favorites || M.favorite(item)) && (!keyword || search.includes(keyword))
         && ["category", "status", "importance", "confidence"].every((field) => !filters[field].value || filters[field].value === item[field]);
     });
@@ -227,6 +227,7 @@
     const holdings = structured(view.holdings);
     const impact = structured(view.impact) + (holdings ? '<h3>保有銘柄・関連銘柄</h3>' + holdings : "");
     const raw = paragraph(item.raw_text);
+    const response = paragraph(item.response_text);
     const sections = answer("何が起きたの？", paragraph(view.facts))
       + answer("つまり、どういうこと？", paragraph(view.explanation))
       + answer("なぜ重要なの？", paragraph(view.significance))
@@ -242,14 +243,17 @@
       ["背景", view.significance !== M.str(item.background) ? paragraph(item.background) : ""],
       ["関連ニュース", structured(item.related_news || item.related)],
       ["時系列", structured(item.timeline)], ["出典", sourceRows(view.refs)],
-      ["画像", images ? '<div class="images">' + images + '</div>' : ""], ["貼り付けた原文", sections ? raw : ""],
+      ["画像", images ? '<div class="images">' + images + '</div>' : ""], ["ChatGPTの回答全文", response],
       ["管理情報", info ? '<p>' + info + '</p>' : ""]].filter(([, html]) => html);
+    const rawFold = sections && raw
+      ? '<details class="fold raw-fold"><summary>貼り付けた内容をすべて表示 ' + icon("chevron", "chevron") + '</summary><div class="fold-body">' + raw + '</div></details>'
+      : "";
     page.innerHTML = back + '<article><header class="article-head">' + meta(view, true) + '<h1 id="detailTitle" tabindex="-1">' + esc(view.title)
       + '</h1><div class="actions">' + favoriteButton(item, true)
       + '<button class="button quiet" type="button" data-action="edit">編集</button>' + deleteButton(item) + '</div></header>'
       + (rawOnly ? '<div class="actions article-next"><button class="button" type="button" data-action="prompt">ChatGPTで分析を追加</button></div>' : '')
-      + (sections || raw ? '<div class="article-sections">' + (sections || answer("記事本文", raw)) + '</div>' : '')
-      + '<details class="fold detail-more"' + (oldOpen ? ' open' : '') + '><summary>もっと詳しく見る ' + icon("chevron", "chevron") + '</summary>'
+      + (sections || raw ? '<div class="article-sections">' + (sections || answer("貼り付けた内容", raw)) + '</div>' : '')
+      + rawFold + '<details class="fold detail-more"' + (oldOpen ? ' open' : '') + '><summary>もっと詳しく見る ' + icon("chevron", "chevron") + '</summary>'
       + '<div class="fold-body">' + more.map(([title, html]) => answer(title, html, true)).join("")
       + '<div class="actions"><button type="button" class="button" data-action="json">JSONを表示・コピー</button>'
       + '</div></div></details></article>'
@@ -298,7 +302,7 @@
   $("importForm").addEventListener("submit", (event) => {
     event.preventDefault();
     try {
-      if (!M.str($("pasteInput").value)) throw new Error("保存したい記事やChatGPTの回答を貼り付けてください。");
+      if (!M.str($("pasteInput").value)) throw new Error("ChatGPTの回答を貼り付けてください。");
       const result = ingest($("pasteInput").value);
       textMessage($("importMessage"), importResult(result));
       if (!result.added.length) return;
@@ -505,12 +509,12 @@
     } catch (error) { showActionError(error.message); }
   });
 
+  const formatRequest = "News Boxに保存するので、回答はJSONではなく、次の見出しごとに短くまとめてください。"
+    + "\n事実と予測は分け、分からない項目は省略してください。保有銘柄や出典は推測しないでください。"
+    + "\n\nタイトル\nカテゴリー\n何が起きたの？\nつまり、どういうこと？\nなぜ重要なの？\nこれからどうなるの？\n私にはどんな影響があるの？";
   let promptItem = null;
   function promptText(source) {
-    return "以下の記事をNews Box用に整理してください。JSONは使わず、次の見出しをそのまま1行ずつ書き、その下に短い文章を入れてください。"
-      + "\n事実と予測を分け、記事にない事実や出典は作らず、書けない項目は見出しごと省略してください。保有銘柄は推測しないでください。"
-      + "\n\n何が起きたの？\nつまり、どういうこと？\nなぜ重要なの？\nこれからどうなるの？\n私にはどんな影響があるの？"
-      + "\n\n対象の記事\n" + source;
+    return formatRequest + "\n\n対象の記事\n" + source;
   }
   function openPrompt(item) {
     if (promptItem?.item !== item) $("analysisInput").value = "";
@@ -541,6 +545,10 @@
       finally { if (!field) input.remove(); }
     }
   }
+  $("copyFormat").addEventListener("click", async () => {
+    const ok = await copy(formatRequest);
+    textMessage($("formatMessage"), ok ? "コピーしました。ChatGPTで質問するときに添えてください。" : formatRequest, !ok);
+  });
   $("copyPrompt").addEventListener("click", async () => {
     const ok = await copy($("promptPreview").textContent);
     if (!ok) $("promptPreview").closest("details").open = true;
@@ -557,7 +565,7 @@
         .filter((key) => key === "watch_next" ? M.list(answer[key]).length : Boolean(M.str(answer[key])))
         .map((key) => [key, answer[key]]));
       if (rest.length || !Object.keys(patch).length) throw new Error("見出し付きのChatGPTの回答を貼り付けてください。");
-      updateItem(item, patch);
+      updateItem(item, { ...patch, response_text: $("analysisInput").value.trim() });
       $("analysisInput").value = "";
       promptItem = null;
       $("promptDialog").close();
@@ -580,7 +588,7 @@
         "これからどうなるの？：試行後に、延長を続けるか判断される見込みです。"
       ].join("\n\n");
     } else textMessage($("importMessage"), "貼り付け中の内容があるため、入力例で置き換えていません。");
-    navigate("#home");
+    $("pasteInput").focus();
   });
 
   function chooseTheme() {
