@@ -130,6 +130,7 @@ details[open] > summary > .chevron { transform: rotate(180deg); }
 .article-head h1 { margin-top: 8px; }
 .article-head .actions { margin-top: 15px; }
 .article-sections { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; margin-top: 22px; padding: 4px clamp(15px, 4vw, 30px); }
+.article-next { margin-top: 12px; }
 .answer { padding: 19px 0; }
 .answer + .answer { border-top: 1px solid var(--line); }
 .answer h2 { font-size: 19px; margin-bottom: 5px; }

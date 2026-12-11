@@ -19,7 +19,6 @@
     element.classList.toggle("error", error);
     element.hidden = !message;
   };
-  const missing = '<p class="unregistered">未登録</p>';
   const uid = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
 
   function load() {
@@ -69,8 +68,9 @@
     return Number.isNaN(date.getTime()) ? value
       : new Intl.DateTimeFormat("ja-JP", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Asia/Tokyo" }).format(date);
   }
-  const meta = (view, detail = false) => '<div class="meta"><span class="category">' + esc(view.category)
-    + '</span><span aria-label="' + view.dateLabel + ' ' + esc(dateText(view.date)) + '">' + (detail ? view.dateLabel + " " : "") + esc(dateText(view.date)) + '</span></div>';
+  const meta = (view, detail = false) => '<div class="meta">'
+    + (view.category === "カテゴリー未登録" ? "" : '<span class="category">' + esc(view.category) + '</span>')
+    + '<span aria-label="' + view.dateLabel + ' ' + esc(dateText(view.date)) + '">' + (detail ? view.dateLabel + " " : "") + esc(dateText(view.date)) + '</span></div>';
 
   function favoriteButton(item, detail = false) {
     const marked = M.favorite(item);
@@ -116,7 +116,7 @@
     const view = M.display(item);
     return '<article class="card"><a class="card-link" href="' + esc(detailHref(item)) + '">' + meta(view)
       + '<h3>' + esc(view.title) + '</h3><p class="excerpt">' + (view.rawExcerpt ? "原文の抜粋 · " : "")
-      + esc(view.excerpt || "要約未登録") + '</p></a>' + favoriteButton(item) + '<div style="padding:8px 12px;align-self:flex-end;flex-shrink:0">' + deleteButton(item) + '</div></article>';
+      + esc(view.excerpt || "本文・要約なし") + '</p></a>' + favoriteButton(item) + '<div style="padding:8px 12px;align-self:flex-end;flex-shrink:0">' + deleteButton(item) + '</div></article>';
   }
 
   function renderHome() {
@@ -206,7 +206,7 @@
   }
   function answer(title, html, small = false) {
     const tag = small ? "h3" : "h2";
-    return '<section class="answer"><' + tag + '>' + title + '</' + tag + '>' + (html || missing) + '</section>';
+    return html ? '<section class="answer"><' + tag + '>' + title + '</' + tag + '>' + html + '</section>' : "";
   }
   function renderDetail({ keepOpen = false } = {}) {
     const item = findItem(state.activeKey);
@@ -226,6 +226,13 @@
       + (next.length ? '<h3>次に注目すること</h3>' + structured(next) : "");
     const holdings = structured(view.holdings);
     const impact = structured(view.impact) + (holdings ? '<h3>保有銘柄・関連銘柄</h3>' + holdings : "");
+    const raw = paragraph(item.raw_text);
+    const sections = answer("何が起きたの？", paragraph(view.facts))
+      + answer("つまり、どういうこと？", paragraph(view.explanation))
+      + answer("なぜ重要なの？", paragraph(view.significance))
+      + answer("これからどうなるの？", outlook)
+      + answer("私にはどんな影響があるの？", impact);
+    const rawOnly = raw && !sections && !M.str(item.analysis);
     const info = [["重要度", M.choices.importance[item.importance] || M.str(item.importance)],
       ["信頼度", M.choices.confidence[item.confidence] || M.str(item.confidence)], ["状態", M.str(item.status)], ["作成元", M.str(item.created_by)],
       ["登録日", item.created_at ? dateText(item.created_at) : ""]].filter(([, value]) => value)
@@ -235,19 +242,15 @@
       ["背景", view.significance !== M.str(item.background) ? paragraph(item.background) : ""],
       ["関連ニュース", structured(item.related_news || item.related)],
       ["時系列", structured(item.timeline)], ["出典", sourceRows(view.refs)],
-      ["画像", images ? '<div class="images">' + images + '</div>' : ""], ["貼り付けた原文", paragraph(item.raw_text)],
+      ["画像", images ? '<div class="images">' + images + '</div>' : ""], ["貼り付けた原文", sections ? raw : ""],
       ["管理情報", info ? '<p>' + info + '</p>' : ""]].filter(([, html]) => html);
     page.innerHTML = back + '<article><header class="article-head">' + meta(view, true) + '<h1 id="detailTitle" tabindex="-1">' + esc(view.title)
       + '</h1><div class="actions">' + favoriteButton(item, true)
       + '<button class="button quiet" type="button" data-action="edit">編集</button>' + deleteButton(item) + '</div></header>'
-      + '<div class="article-sections">'
-      + answer("何が起きたの？", paragraph(view.facts) || (view.rawExcerpt ? '<p class="unregistered">要約は未登録です。以下は原文の抜粋です。</p>' + paragraph(view.rawFacts) : ""))
-      + answer("つまり、どういうこと？", paragraph(view.explanation))
-      + answer("なぜ重要なの？", paragraph(view.significance))
-      + answer("これからどうなるの？", outlook)
-      + answer("私にはどんな影響があるの？", impact) + '</div>'
+      + (rawOnly ? '<div class="actions article-next"><button class="button" type="button" data-action="prompt">ChatGPTで分析を追加</button></div>' : '')
+      + (sections || raw ? '<div class="article-sections">' + (sections || answer("記事本文", raw)) + '</div>' : '')
       + '<details class="fold detail-more"' + (oldOpen ? ' open' : '') + '><summary>もっと詳しく見る ' + icon("chevron", "chevron") + '</summary>'
-      + '<div class="fold-body">' + (more.length ? more.map(([title, html]) => answer(title, html, true)).join("") : '<p class="unregistered">詳しい情報は未登録です。</p>')
+      + '<div class="fold-body">' + more.map(([title, html]) => answer(title, html, true)).join("")
       + '<div class="actions"><button type="button" class="button" data-action="json">JSONを表示・コピー</button>'
       + '</div></div></details></article>'
       + '<p id="detailMessage" class="message" role="status" hidden></p>';
@@ -295,6 +298,7 @@
   $("importForm").addEventListener("submit", (event) => {
     event.preventDefault();
     try {
+      if (!M.str($("pasteInput").value)) throw new Error("保存したい記事やChatGPTの回答を貼り付けてください。");
       const result = ingest($("pasteInput").value);
       textMessage($("importMessage"), importResult(result));
       if (!result.added.length) return;
@@ -473,12 +477,12 @@
     const button = event.target.closest("button[data-action]");
     if (!button) return;
     const action = button.dataset.action;
-    if (action === "prompt") return openPrompt();
     const key = button.dataset.key || state.activeKey;
     const item = findItem(key);
     if (!item) return;
     try {
-      if (action === "favorite") {
+      if (action === "prompt") openPrompt(item);
+      else if (action === "favorite") {
         updateItem(item, { favorite: !M.favorite(item) });
         if (state.page === "detail") renderDetail({ keepOpen: true });
         else if (state.page === "home") renderHome();
@@ -501,23 +505,18 @@
     } catch (error) { showActionError(error.message); }
   });
 
-  const promptTemplate = {
-    title: "", category: "", published_at: "", main_point: "", summary: "", plain_language: "",
-    significance: "", background: "", analysis: "", outlook: "", impact: "", uncertainty: "",
-    watch_next: [], sources: [], status: "AI生成", created_by: "chatgpt"
-  };
+  let promptItem = null;
   function promptText(source) {
-    return "以下のニュースをNews Box向けのJSONオブジェクト1件に整理してください。"
-      + "\n事実と推測・予測を分け、本文にない事実や出典は作らないでください。不明な項目は空文字または空配列のままにしてください。"
-      + "\nmain_point は起きたことを一文で、summary は事実の短い要約、plain_language は専門用語をかみ砕いた説明です。"
-      + "\nsignificance は重要な理由、outlook は予測として書けることだけ、watch_next は今後確認したいポイントです。"
-      + "\nimpact は生活・仕事・投資への具体的な関連がある場合だけ記述し、ユーザーの保有銘柄は推測しないでください。"
-      + "\nsources は本文に明記されている場合のみ、title・url・published_at のあるオブジェクトを配列に入れてください。"
-      + "\n\n出力形式\n" + JSON.stringify(promptTemplate, null, 2) + "\n\nニュース本文\n" + (source.trim() || "（ここにニュース本文を貼り付け）");
+    return "以下の記事をNews Box用に整理してください。JSONは使わず、次の見出しをそのまま1行ずつ書き、その下に短い文章を入れてください。"
+      + "\n事実と予測を分け、記事にない事実や出典は作らず、書けない項目は見出しごと省略してください。保有銘柄は推測しないでください。"
+      + "\n\n何が起きたの？\nつまり、どういうこと？\nなぜ重要なの？\nこれからどうなるの？\n私にはどんな影響があるの？"
+      + "\n\n対象の記事\n" + source;
   }
-  function openPrompt() {
-    if ($("pasteInput").value.trim()) $("promptSource").value = $("pasteInput").value;
-    $("promptPreview").textContent = promptText($("promptSource").value);
+  function openPrompt(item) {
+    if (promptItem?.item !== item) $("analysisInput").value = "";
+    promptItem = { item, key: state.activeKey };
+    $("promptPreview").textContent = promptText(M.str(item.raw_text));
+    $("promptPreview").closest("details").open = false;
     textMessage($("promptMessage"));
     $("promptDialog").showModal();
   }
@@ -542,15 +541,30 @@
       finally { if (!field) input.remove(); }
     }
   }
-  $("promptButton").addEventListener("click", openPrompt);
-  $("promptSource").addEventListener("input", () => {
-    $("promptPreview").textContent = promptText($("promptSource").value);
-    textMessage($("promptMessage"));
-  });
   $("copyPrompt").addEventListener("click", async () => {
-    const ok = await copy(promptText($("promptSource").value));
+    const ok = await copy($("promptPreview").textContent);
     if (!ok) $("promptPreview").closest("details").open = true;
-    textMessage($("promptMessage"), ok ? "依頼文をコピーしました。" : "コピーできませんでした。「依頼文を確認」から選択してコピーしてください。", !ok);
+    textMessage($("promptMessage"), ok ? "コピーしました。ChatGPTに貼り付けてください。" : "コピーできませんでした。「依頼文を表示」から選択してコピーしてください。", !ok);
+  });
+  $("saveAnalysis").addEventListener("click", () => {
+    if (!promptItem) return;
+    try {
+      const item = findItem(promptItem.key);
+      if (!item || item !== promptItem.item) throw new Error("記事が変更されました。記事を開き直してください。");
+      if (!M.str($("analysisInput").value)) throw new Error("ChatGPTの回答を貼り付けてください。");
+      const [answer, ...rest] = M.parseInput($("analysisInput").value);
+      const patch = Object.fromEntries(["main_point", "summary", "plain_language", "significance", "outlook", "impact", "uncertainty", "watch_next"]
+        .filter((key) => key === "watch_next" ? M.list(answer[key]).length : Boolean(M.str(answer[key])))
+        .map((key) => [key, answer[key]]));
+      if (rest.length || !Object.keys(patch).length) throw new Error("見出し付きのChatGPTの回答を貼り付けてください。");
+      updateItem(item, patch);
+      $("analysisInput").value = "";
+      promptItem = null;
+      $("promptDialog").close();
+      renderDetail({ keepOpen: true });
+      $("detailTitle").focus();
+      textMessage($("detailMessage"), "この記事に分析を追加しました。");
+    } catch (error) { textMessage($("promptMessage"), error.message, true); }
   });
   $("copyJson").addEventListener("click", async () => {
     const ok = await copy($("jsonPreview").value, $("jsonPreview"));

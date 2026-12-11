@@ -10,7 +10,7 @@
   <link rel="icon" href="news-box-icon.png">
   <link rel="stylesheet" href="styles.css">
   <script defer src="model.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="news-box.js"></script>
 </head>
 <body>
   <svg class="symbol-bank" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -46,17 +46,16 @@
     <section id="homePage" aria-labelledby="homeTitle">
       <header class="welcome">
         <p class="eyebrow">ノートに追加</p>
-        <h1 id="homeTitle" tabindex="-1">気になったニュースを残す</h1>
-        <p class="intro">ニュース本文やChatGPTの分析を貼り付けて、あとから読み返せます。</p>
+        <h1 id="homeTitle" tabindex="-1">ニュースを保存する</h1>
+        <p class="intro">記事をコピーして、下に貼り付けるだけ。</p>
       </header>
       <form id="importForm" class="composer">
-        <label for="pasteInput">ニュース本文・分析結果</label>
-        <textarea id="pasteInput" rows="4" placeholder="ここに貼り付け（本文・ChatGPTの回答・JSON）" aria-describedby="importHint importMessage"></textarea>
+        <label for="pasteInput">記事を貼り付ける</label>
+        <textarea id="pasteInput" rows="4" placeholder="見出しと本文をここに貼り付け" aria-describedby="importHint importMessage"></textarea>
         <div class="composer-actions">
-          <button class="button primary" type="submit" id="importButton">取り込んで整理する <svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></button>
-          <button class="button quiet" type="button" id="promptButton">ChatGPT用の依頼文を作る</button>
+          <button class="button primary" type="submit" id="importButton">保存する <svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></button>
         </div>
-        <p id="importHint" class="hint">貼り付けた内容を整理します。このアプリ内でAIによる分析は行いません。</p>
+        <p id="importHint" class="hint">記事はそのまま保存します。ChatGPTの回答も貼り付けられます。</p>
         <p id="importMessage" class="message" role="status" hidden></p>
       </form>
       <section class="recent" aria-labelledby="recentTitle">
@@ -122,9 +121,8 @@
           <summary>対応する貼り付け形式 <svg class="icon chevron" aria-hidden="true"><use href="#icon-chevron"/></svg></summary>
           <div class="fold-body">
             <p>ニュース本文、ChatGPTの見出し付きの回答、従来のJSONに対応しています。JSONは1件、配列、または items を含むバックアップを取り込めます。</p>
-            <p>本文だけの場合は原文を保存します。解説や見通しは自動生成されません。ChatGPT用の依頼文を作ると、対応する形式で整理を頼めます。</p>
+            <p>本文だけの場合は原文を保存します。解説や見通しは自動生成されません。保存した記事の「ChatGPTで分析を追加」から、同じ記事に分析を追加できます。</p>
             <div class="actions">
-              <button class="button" type="button" data-action="prompt">ChatGPT用の依頼文を作る</button>
               <button class="button" type="button" id="sampleButton">入力例をホームで見る</button>
             </div>
           </div>
@@ -137,14 +135,15 @@
 
   <dialog id="promptDialog" aria-labelledby="promptTitle">
     <form method="dialog" class="dialog-head">
-      <h2 id="promptTitle">ChatGPT用の依頼文</h2>
+      <h2 id="promptTitle">ChatGPTで分析を追加</h2>
       <button class="icon-button" aria-label="閉じる"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
     </form>
-    <p class="hint">本文を添えて依頼文をコピーし、ChatGPTに貼り付けます。返ってきた回答はホームから取り込めます。</p>
-    <label for="promptSource">ニュース本文</label>
-    <textarea id="promptSource" rows="4" placeholder="ここにニュース本文を貼り付け"></textarea>
-    <details class="fold"><summary>依頼文を確認 <svg class="icon chevron" aria-hidden="true"><use href="#icon-chevron"/></svg></summary><pre id="promptPreview"></pre></details>
-    <button class="button primary" id="copyPrompt" type="button">依頼文をコピー</button>
+    <p>1. 記事付きの依頼文をコピーし、ChatGPTに貼り付けます。</p>
+    <button class="button" id="copyPrompt" type="button">記事付きの依頼文をコピー</button>
+    <details class="fold"><summary>依頼文を表示 <svg class="icon chevron" aria-hidden="true"><use href="#icon-chevron"/></svg></summary><pre id="promptPreview"></pre></details>
+    <label for="analysisInput">2. ChatGPTの回答を貼り付ける</label>
+    <textarea id="analysisInput" rows="4" placeholder="ChatGPTの回答をここに貼り付け" aria-describedby="promptMessage"></textarea>
+    <button class="button primary" id="saveAnalysis" type="button">この記事に分析を保存</button>
     <p id="promptMessage" class="message" role="status" hidden></p>
   </dialog>
 

@@ -9,7 +9,7 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 const fixtureIcon = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aKZsAAAAASUVORK5CYII=", "base64");
 const mime = { html: "text/html", css: "text/css", js: "text/javascript", webmanifest: "application/manifest+json", png: "image/png" };
-const publicFiles = new Set(["index.html", "styles.css", "model.js", "app.js", "sw.js", "manifest.webmanifest", "news-box-icon.png"]);
+const publicFiles = new Set(["index.html", "styles.css", "model.js", "news-box.js", "sw.js", "manifest.webmanifest", "news-box-icon.png"]);
 const server = createServer(async (request, response) => {
   const url = new URL(request.url, "http://localhost");
   if (url.pathname === "/setup") return response.writeHead(200, { "Content-Type": "text/html" }).end("<!doctype html><title>Test setup</title>");
@@ -136,9 +136,9 @@ async function run() {
     await capture("news-box-desktop");
 
     await click("#recentItems .card-link");
-    await until(() => js("document.querySelectorAll('.article-sections .answer').length === 5"), "reading view");
+    await until(() => js("document.querySelectorAll('.article-sections .answer').length === 4"), "reading view");
     assert.equal(await js("document.querySelector('.detail-more').open"), false);
-    assert.ok((await js("document.querySelector('.article-sections').textContent")).includes("未登録"));
+    assert.ok(!(await js("document.querySelector('.article-sections').textContent")).includes("未登録"));
     assert.ok(!(await js("document.querySelector('.article-sections').textContent")).includes(old.analysis));
     await click(".detail-more summary");
     assert.ok((await js("document.querySelector('.detail-more').innerText")).includes(old.analysis));
@@ -183,11 +183,31 @@ async function run() {
     await capture("news-box-mobile-detail");
 
     await go("home");
-    await setValue("#pasteInput", "本文だけのニュース\n\n記事本文をそのまま残します。");
+    const rawText = "本文だけのニュース\n\n" + "記事本文をそのまま残します。".repeat(30) + "\n\n記事の末尾です。";
+    await setValue("#pasteInput", rawText);
     await click("#importButton");
     await until(() => js("document.querySelector('#detailTitle')?.textContent === '本文だけのニュース'"), "plain input");
-    assert.ok((await js("document.querySelector('.article-sections').textContent")).includes("原文の抜粋"));
-    assert.equal((await saved()).length, 4);
+    assert.deepEqual(await js("[...document.querySelectorAll('.article-sections h2')].map(el => el.textContent)"), ["記事本文"]);
+    assert.equal(await js("document.querySelector('.article-sections .prose').textContent"), rawText);
+    const rawSaved = (await saved())[0];
+    await noOverflow(390);
+    await click("[data-action=prompt]");
+    assert.equal(await js("document.querySelector('#promptDialog').open"), true);
+    assert.ok((await js("document.querySelector('#promptPreview').textContent")).endsWith(rawText));
+    await setValue("#analysisInput", "この記事の本文です。");
+    await click("#saveAnalysis");
+    assert.equal(await js("document.querySelector('#promptMessage').classList.contains('error')"), true);
+    assert.deepEqual((await saved())[0], rawSaved);
+    await setValue("#analysisInput", "何が起きたの？\n受付時間が変わります。\n\nなぜ重要なの？\n利用できる時間が変わるためです。");
+    await click("#saveAnalysis");
+    assert.equal(await js("document.querySelector('#promptDialog').open"), false);
+    assert.deepEqual(await js("[...document.querySelectorAll('.article-sections h2')].map(el => el.textContent)"), ["何が起きたの？", "なぜ重要なの？"]);
+    const withAnalysis = await saved();
+    assert.equal(withAnalysis.length, 4);
+    assert.equal(withAnalysis[0].id, rawSaved.id);
+    assert.equal(withAnalysis[0].title, rawSaved.title);
+    assert.equal(withAnalysis[0].raw_text, rawSaved.raw_text);
+    assert.equal(withAnalysis[0].significance, "利用できる時間が変わるためです。");
 
     await go("home");
     await setValue("#pasteInput", '{"title":');

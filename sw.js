@@ -1,6 +1,6 @@
-const CACHE_NAME = "news-box-v6";
+const CACHE_NAME = "news-box-v7";
 const ROOT = new URL(self.registration.scope);
-const SHELL = ["./", "./index.html", "./styles.css", "./model.js", "./app.js", "./manifest.webmanifest", "./news-box-icon.png"]
+const SHELL = ["./", "./index.html", "./styles.css", "./model.js", "./news-box.js", "./manifest.webmanifest", "./news-box-icon.png"]
   .map((path) => new URL(path, ROOT).href);
 const shellPaths = new Set(SHELL);
 const indexUrl = new URL("./index.html", ROOT).href;
