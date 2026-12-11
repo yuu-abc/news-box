@@ -23,6 +23,7 @@
     <symbol id="icon-back" viewBox="0 0 24 24"><path d="M20 12H5m6-6-6 6 6 6"/></symbol>
     <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
     <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/></symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M4 7h16m-11 0V4h6v3m-9 0 1 13h10l1-13M10 10v7m4-7v7"/></symbol>
     <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
   </svg>
   <a class="skip" href="#main">本文に移動</a>
@@ -46,16 +47,27 @@
     <section id="homePage" aria-labelledby="homeTitle">
       <header class="welcome">
         <p class="eyebrow">ノートに追加</p>
-        <h1 id="homeTitle" tabindex="-1">ニュースを保存する</h1>
-        <p class="intro">記事をコピーして、下に貼り付けるだけ。</p>
+        <h1 id="homeTitle" tabindex="-1">ニュースを整理する</h1>
+        <p class="intro">ChatGPTで聞いたニュースの回答を、ここに貼り付けるだけ。</p>
       </header>
       <form id="importForm" class="composer">
-        <label for="pasteInput">記事を貼り付ける</label>
-        <textarea id="pasteInput" rows="4" placeholder="見出しと本文をここに貼り付け" aria-describedby="importHint importMessage"></textarea>
+        <label for="pasteInput">ChatGPTの回答</label>
+        <textarea id="pasteInput" rows="5" placeholder="ChatGPTの回答をそのまま貼り付け" aria-describedby="importHint importMessage"></textarea>
         <div class="composer-actions">
-          <button class="button primary" type="submit" id="importButton">保存する <svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></button>
+          <button class="button primary" type="submit" id="importButton">整理して保存 <svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></button>
         </div>
-        <p id="importHint" class="hint">記事はそのまま保存します。ChatGPTの回答も貼り付けられます。</p>
+        <p id="importHint" class="hint">見出しをもとに各項目に振り分けます。分けられない文章も、貼り付けた内容に残ります。</p>
+        <details class="fold paste-help">
+          <summary>うまく振り分けられないとき <svg class="icon chevron" aria-hidden="true"><use href="#icon-chevron"/></svg></summary>
+          <div class="fold-body">
+            <p>見出し付きの回答だと振り分けやすくなります。必要なら、下のひとことをChatGPTに添えてください。</p>
+            <div class="actions">
+              <button class="button" id="copyFormat" type="button">ChatGPTへのひとことをコピー</button>
+              <button class="button quiet" type="button" id="sampleButton">入力例を試す</button>
+            </div>
+            <p id="formatMessage" class="message" role="status" hidden></p>
+          </div>
+        </details>
         <p id="importMessage" class="message" role="status" hidden></p>
       </form>
       <section class="recent" aria-labelledby="recentTitle">
@@ -120,11 +132,8 @@
         <details class="fold">
           <summary>対応する貼り付け形式 <svg class="icon chevron" aria-hidden="true"><use href="#icon-chevron"/></svg></summary>
           <div class="fold-body">
-            <p>ニュース本文、ChatGPTの見出し付きの回答、従来のJSONに対応しています。JSONは1件、配列、または items を含むバックアップを取り込めます。</p>
+            <p>ChatGPTの回答をホームに貼り付けると、見出しをもとに項目ごとに整理します。JSONはデータ移行やバックアップ用です。</p>
             <p>本文だけの場合は原文を保存します。解説や見通しは自動生成されません。保存した記事の「ChatGPTで分析を追加」から、同じ記事に分析を追加できます。</p>
-            <div class="actions">
-              <button class="button" type="button" id="sampleButton">入力例をホームで見る</button>
-            </div>
           </div>
         </details>
         <p id="offlineStatus" class="hint">オフライン利用を準備中</p>
