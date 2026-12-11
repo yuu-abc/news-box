@@ -115,9 +115,9 @@ async function run() {
       await writeFile(path.join(process.env.NEWS_BOX_SCREENSHOTS, name + ".png"), Buffer.from(shot.data, "base64"));
     };
     const noOverflow = async (width) => {
-      const metrics = await js("({ view: innerWidth, document: document.documentElement.scrollWidth })");
+      const metrics = await js("({ view: innerWidth, client: document.documentElement.clientWidth, document: document.documentElement.scrollWidth })");
       assert.equal(metrics.view, width);
-      assert.equal(metrics.document, width);
+      assert.equal(metrics.document, metrics.client, "the page should not scroll horizontally");
     };
 
     await cdp("Page.enable");
@@ -197,7 +197,6 @@ async function run() {
     await click("#main > .message.actions button");
     assert.equal((await saved())[0].raw_text, chatAnswer);
 
-    await go("home");
     const rawText = "本文だけのニュース\n\n" + "記事本文をそのまま残します。".repeat(30) + "\n\n記事の末尾です。";
     await setValue("#pasteInput", rawText);
     await click("#importButton");
