@@ -79,11 +79,44 @@
       + '" aria-pressed="' + marked + '">' + icon("star") + (detail ? (marked ? "お気に入り済み" : "お気に入り") : "") + '</button>';
   }
 
+  let lastDeleted = null;
+  const undoBar = document.createElement("div");
+  undoBar.className = "message actions";
+  undoBar.hidden = true;
+  undoBar.style.display = "none";
+  undoBar.setAttribute("role", "status");
+  $("main").prepend(undoBar);
+  function showUndo() {
+    undoBar.hidden = false;
+    undoBar.style.display = "flex";
+    undoBar.replaceChildren(document.createTextNode("記事を削除しました。"));
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "button";
+    button.textContent = "元に戻す";
+    button.addEventListener("click", () => {
+      if (!lastDeleted) return;
+      try {
+        const next = [...state.items];
+        next.splice(Math.min(lastDeleted.index, next.length), 0, lastDeleted.item);
+        persist(next);
+        lastDeleted = null;
+        undoBar.hidden = true;
+        undoBar.style.display = "none";
+        renderPage();
+      } catch (error) { showActionError(error.message); }
+    });
+    undoBar.append(button);
+  }
+  function deleteButton(item) {
+    return '<button type="button" class="button quiet danger" data-action="delete" data-key="' + esc(keyFor(item)) + '" aria-label="削除：' + esc(M.display(item).title) + '">削除</button>';
+  }
+
   function card(item) {
     const view = M.display(item);
     return '<article class="card"><a class="card-link" href="' + esc(detailHref(item)) + '">' + meta(view)
       + '<h3>' + esc(view.title) + '</h3><p class="excerpt">' + (view.rawExcerpt ? "原文の抜粋 · " : "")
-      + esc(view.excerpt || "要約未登録") + '</p></a>' + favoriteButton(item) + '</article>';
+      + esc(view.excerpt || "要約未登録") + '</p></a>' + favoriteButton(item) + '<div style="padding:8px 12px;align-self:flex-end;flex-shrink:0">' + deleteButton(item) + '</div></article>';
   }
 
   function renderHome() {
@@ -206,7 +239,7 @@
       ["管理情報", info ? '<p>' + info + '</p>' : ""]].filter(([, html]) => html);
     page.innerHTML = back + '<article><header class="article-head">' + meta(view, true) + '<h1 id="detailTitle" tabindex="-1">' + esc(view.title)
       + '</h1><div class="actions">' + favoriteButton(item, true)
-      + '<button class="button quiet" type="button" data-action="edit">編集</button></div></header>'
+      + '<button class="button quiet" type="button" data-action="edit">編集</button>' + deleteButton(item) + '</div></header>'
       + '<div class="article-sections">'
       + answer("何が起きたの？", paragraph(view.facts) || (view.rawExcerpt ? '<p class="unregistered">要約は未登録です。以下は原文の抜粋です。</p>' + paragraph(view.rawFacts) : ""))
       + answer("つまり、どういうこと？", paragraph(view.explanation))
@@ -216,7 +249,7 @@
       + '<details class="fold detail-more"' + (oldOpen ? ' open' : '') + '><summary>もっと詳しく見る ' + icon("chevron", "chevron") + '</summary>'
       + '<div class="fold-body">' + (more.length ? more.map(([title, html]) => answer(title, html, true)).join("") : '<p class="unregistered">詳しい情報は未登録です。</p>')
       + '<div class="actions"><button type="button" class="button" data-action="json">JSONを表示・コピー</button>'
-      + '<button type="button" class="button quiet danger" data-action="delete">このニュースを削除</button></div></div></details></article>'
+      + '</div></div></details></article>'
       + '<p id="detailMessage" class="message" role="status" hidden></p>';
   }
 
@@ -458,8 +491,12 @@
         textMessage($("jsonMessage"));
         $("jsonDialog").showModal();
       } else if (action === "delete" && confirm("「" + M.display(item).title + "」を削除しますか？")) {
+        const removed = { item, index: state.items.indexOf(item) };
         persist(state.items.filter((row) => row !== item));
-        navigate("#" + state.back);
+        lastDeleted = removed;
+        if (state.page === "detail") navigate("#" + state.back);
+        else renderPage();
+        showUndo();
       }
     } catch (error) { showActionError(error.message); }
   });
